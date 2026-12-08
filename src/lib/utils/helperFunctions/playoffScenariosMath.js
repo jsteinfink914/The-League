@@ -118,8 +118,13 @@ export const enumerateScenarios = (teams, games, { playoffTeams = 8, pfSwing = 6
             const other = teams[oi];
             if (myPos === playoffTeams && t.pf < other.pf) {
                 const gap = other.pf - t.pf;
-                if (gap <= pfSwing && (!row.pfPath || gap < row.pfPath.gap)) {
-                    row.pfPath = { rival: other.name, rivalRid: other.rid, gap: Math.round(gap * 100) / 100 };
+                if (gap <= pfSwing) {
+                    // Record the ending: the win/loss conditions of the
+                    // points path are whatever is common to all of them.
+                    (row._fires ||= []).push({ rivalRid: other.rid, gap, winners: comboWinners[mask] });
+                    if (!row.pfPath || gap < row.pfPath.gap) {
+                        row.pfPath = { rival: other.name, rivalRid: other.rid, gap: Math.round(gap * 100) / 100 };
+                    }
                 }
             }
             if (myPos === playoffTeams - 1 && t.pf > other.pf) {
@@ -129,6 +134,31 @@ export const enumerateScenarios = (teams, games, { playoffTeams = 8, pfSwing = 6
                 }
             }
         }
+        // The points path's win/loss conditions: across every ending
+        // where this team sits first-out, record-tied with the flagged
+        // rival across the line, a game whose winner never changes is a
+        // requirement ("Z must beat Mctombs"); games that go both ways
+        // are not.
+        if (row.pfPath) {
+            const fires = (row._fires || []).filter((f) => f.rivalRid === row.pfPath.rivalRid);
+            row.pfPath.conditions = games.map((g, gi) => {
+                const winners = new Set(fires.map((f) => ((f.winners >> gi) & 1 ? g.b : g.a)));
+                if (winners.size !== 1) return null;
+                const winnerRid = [...winners][0];
+                return {
+                    week: g.week,
+                    winnerRid,
+                    winnerName: nameOf(winnerRid),
+                    loserName: nameOf(g.a === winnerRid ? g.b : g.a),
+                };
+            }).filter(Boolean);
+            // Own game first (stable sort) — reads as "Win + …" like
+            // Sleeper's rows, with the help listed after.
+            row.pfPath.conditions.sort((a, b) =>
+                (a.winnerName === t.name || a.loserName === t.name ? 0 : 1) -
+                (b.winnerName === t.name || b.loserName === t.name ? 0 : 1));
+        }
+        delete row._fires;
         // Rooting guide: within the branch where this team LOSES its next
         // game (where help matters), how does each other game swing its
         // fate? Teams with no loss branch fall back to all endings.
@@ -165,6 +195,78 @@ export const enumerateScenarios = (teams, games, { playoffTeams = 8, pfSwing = 6
                 swing: Math.abs(aRate - bRate),
             };
         }).filter(Boolean).sort((x, y) => y.swing - x.swing);
+        // Sleeper-style clinch rows: the simplest sufficient combinations
+        // of results that put this team in, as OR rows ("Win",
+        // "Loss + Coyne loss"). Per branch (own next game won/lost),
+        // search conjunctions over the branch's decisive games — games
+        // whose winner changes this team's fate — smallest first,
+        // keeping only minimal sufficient sets. Only generated when the
+        // ending count keeps the search cheap; otherwise the page falls
+        // back to branch counts and the rooting guide.
+        row.clinchRows = null;
+        if (totalCombos <= 4096 && myGame >= 0) {
+            row.clinchRows = [];
+            let capped = false;
+            for (const wantWin of [true, false]) {
+                const branch = [];
+                for (let mask = 0; mask < totalCombos; mask++) if (iWonGame(mask) === wantWin) branch.push(mask);
+                if (!branch.length) continue;
+                const inFlags = branch.map((mask) => comboSeed[mask * teams.length + ti] > 0);
+                const inCount = inFlags.reduce((s, f) => s + (f ? 1 : 0), 0);
+                const selfTerm = { self: wantWin ? 'win' : 'loss' };
+                if (inCount === 0) continue;
+                if (inCount === branch.length) { row.clinchRows.push({ terms: [selfTerm] }); continue; }
+                const decisive = [];
+                games.forEach((g, gi) => {
+                    if (gi === myGame) return;
+                    let aIn = 0, aN = 0, bIn = 0, bN = 0;
+                    branch.forEach((mask, k) => {
+                        if ((comboWinners[mask] >> gi) & 1) { bN++; if (inFlags[k]) bIn++; }
+                        else { aN++; if (inFlags[k]) aIn++; }
+                    });
+                    const aRate = aN ? aIn / aN : 0;
+                    const bRate = bN ? bIn / bN : 0;
+                    if (aRate !== bRate) decisive.push(gi);
+                });
+                const found = [];
+                if (decisive.length && decisive.length <= 6) {
+                    const winnerIn = (mask, gi) => ((comboWinners[mask] >> gi) & 1 ? games[gi].b : games[gi].a);
+                    const sufficient = (lits) => branch.every((mask, k) =>
+                        !lits.every(([gi, rid]) => winnerIn(mask, gi) === rid) || inFlags[k]);
+                    const isSuperset = (lits) => found.some((f) =>
+                        f.lits.every(([gi, rid]) => lits.some(([g2, r2]) => g2 === gi && r2 === rid)));
+                    const combosOf = function* (arr, size, start = 0, acc = []) {
+                        if (acc.length === size) { yield acc; return; }
+                        for (let i = start; i < arr.length; i++) yield* combosOf(arr, size, i + 1, [...acc, arr[i]]);
+                    };
+                    for (let size = 1; size <= 3 && found.length < 4; size++) {
+                        for (const gameSet of combosOf(decisive, size)) {
+                            if (found.length >= 4) break;
+                            for (let bits = 0; bits < 2 ** size; bits++) {
+                                const lits = gameSet.map((gi, k) => [gi, (bits >> k) & 1 ? games[gi].b : games[gi].a]);
+                                if (isSuperset(lits) || !sufficient(lits)) continue;
+                                found.push({ lits });
+                            }
+                        }
+                    }
+                }
+                if (!found.length) {
+                    row.clinchRows.push({ terms: [selfTerm], partial: { inCount, n: branch.length } });
+                } else {
+                    for (const f of found) {
+                        row.clinchRows.push({
+                            terms: [selfTerm, ...f.lits.map(([gi, rid]) => ({
+                                gameIdx: gi,
+                                winnerName: nameOf(rid),
+                                loserName: nameOf(games[gi].a === rid ? games[gi].b : games[gi].a),
+                            }))],
+                        });
+                    }
+                }
+                if (row.clinchRows.length >= 6) { capped = true; row.clinchRows = row.clinchRows.slice(0, 6); break; }
+            }
+            if (capped) row.clinchRowsMore = true;
+        }
         row.status = row.inCount === totalCombos ? 'clinched'
             : row.inCount === 0 ? (row.pfPath ? 'out-pf' : 'eliminated')
             : 'alive';

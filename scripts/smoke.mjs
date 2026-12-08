@@ -12,7 +12,8 @@
 // the data helpers. This sweep is the cheap half of the check; the other
 // half is opening the live site after the push and clicking the sorts.
 import { execFileSync, spawn } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { closeSync, openSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const t0 = Date.now();
@@ -288,12 +289,27 @@ step('production build', () => {
     // Locally the Vercel adapter refuses this Node version AFTER both
     // bundles compile — that failure is environmental, not a code error
     // (on Vercel the adapter runs fine). Pass when both bundles built.
-    let out = '';
+    // The build output goes to a file, not a pipe: when the adapter
+    // throws, the build process exits fast enough that a piped capture
+    // can lose the final "✓ built" line (async pipe flush vs process
+    // exit), which made this check a coin flip. File writes are
+    // synchronous on POSIX, so the count below is reliable.
+    const logPath = join(tmpdir(), 'league-smoke-build.log');
+    const fd = openSync(logPath, 'w');
+    let status = 0;
     try {
-        out = run('npm', ['run', 'build']);
+        execFileSync('npm', ['run', 'build'], { stdio: ['ignore', fd, fd] });
     } catch (e) {
-        out = (e.stdout || '') + (e.stderr || '');
-        if ((out.match(/✓ built/g) || []).length < 2) throw e;
+        status = e.status ?? 1;
+    } finally {
+        closeSync(fd);
+    }
+    if (status !== 0) {
+        const out = readFileSync(logPath, 'utf8');
+        if ((out.match(/✓ built/g) || []).length < 2) {
+            process.stdout.write(out);
+            throw new Error('production build failed (see output above)');
+        }
         console.log('  (adapter step skipped locally: unsupported Node version — bundles compiled)');
     }
 });

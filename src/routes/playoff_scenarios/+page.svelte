@@ -72,16 +72,22 @@
 	.loading { max-width: 500px; margin: 80px auto; width: 85%; }
 	.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 	.summary-table th:not(:first-child), .summary-table td:not(:first-child) { text-align: center; }
-	.summary-table tbody tr { cursor: pointer; }
-	.summary-table tr.selected td { background: var(--eee, #eee); font-weight: 600; }
 	.status-chip { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--eee, #eee); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
 	.st-clinched { background: var(--green, #27ae60); color: #fff; }
 	.st-alive { background: var(--blueOne, #3498db); color: #fff; }
 	.st-outpf { background: var(--statusOrange, #e67e22); color: #fff; }
 	.st-elim { opacity: 0.55; }
-	.pf-watch { border: 1px solid var(--ddd, #ddd); border-left: 4px solid var(--statusOrange, #e67e22); border-radius: 8px; padding: 0.75rem 1rem; margin: 0 0 1rem; }
-	.pf-watch h3 { margin: 0 0 0.4rem; font-size: 1rem; }
-	.pf-watch p { margin: 0.25rem 0; font-size: 0.92rem; }
+	.scen-card { border: 1px solid var(--ddd, #ddd); border-radius: 10px; padding: 0.8rem 1rem; margin: 0 0 0.9rem; cursor: pointer; }
+	.scen-card.selected { border-color: var(--blueOne, #3498db); border-width: 2px; }
+	.scen-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+	.scen-name { font-size: 1.05rem; }
+	.scen-sub { margin: 0.2rem 0 0.5rem; opacity: 0.75; font-size: 0.9rem; }
+	.clinch-label { margin: 0.4rem 0; font-size: 0.92rem; opacity: 0.85; }
+	.clinch-row { background: var(--eee, #eee); border-radius: 8px; padding: 0.45rem 0.7rem; font-size: 0.95rem; }
+	.plus { margin: 0 0.4rem; opacity: 0.6; }
+	.or-line { font-size: 0.72rem; letter-spacing: 0.08em; opacity: 0.55; margin: 0.25rem 0 0.25rem 0.7rem; font-weight: 700; }
+	.points-line { margin: 0.5rem 0 0; font-size: 0.92rem; }
+	.out-line { margin: 0.25rem 0 0.5rem; }
 	.detail { margin-top: 1.25rem; }
 	.detail h2, .explorer h2 { margin-bottom: 0.25rem; }
 	.seed-chip { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--eee, #eee); font-size: 0.82rem; font-weight: 600; white-space: nowrap; margin: 0.15rem 0.15rem 0.15rem 0; }
@@ -132,51 +138,55 @@
 				</div>
 			</div>
 		{:else}
-			<p class="note">
-				Week {scen.week}: {scen.games.length} game{scen.games.length === 1 ? '' : 's'} left, {scen.totalCombos.toLocaleString()} possible endings — every one worked out.
-				Points-for is frozen at current totals; a record tie decided by 60 points or less is flagged, because one week's scoring can swing that.
-				Tap a team for its paths and rooting guide.
-			</p>
-
-			{#if scen.rows.some((r) => r.pfPath || r.pfRisk)}
-				<div class="pf-watch">
-					<h3>⚠ Points watch</h3>
-					{#each scen.rows as row}
-						{#if row.pfPath && row.status === 'out-pf'}
-							<p><strong>{row.name}</strong> is out in every ending on frozen points — the only path is the points swing: across the cut line from <strong>{row.pfPath.rival}</strong> in a record tie, trailing by {row.pfPath.gap} PF. Outscore {row.pfPath.rival} by more than that over the remaining games and the tiebreak flips.</p>
-						{:else if row.pfPath}
-							<p><strong>{row.name}</strong>: in the endings where they miss, it's by points — across the cut line from <strong>{row.pfPath.rival}</strong> in a record tie, trailing by {row.pfPath.gap} PF.</p>
+			{#each scen.rows as row}
+				{#if row.status !== 'eliminated'}
+					<div class="scen-card" class:selected={selectedTeam === row.name} on:click={() => selectTeam(row.name)}>
+						<div class="scen-head">
+							<strong class="scen-name">{row.name}</strong>
+							<span class="status-chip {STATUS[row.status].cls}">{STATUS[row.status].label}</span>
+						</div>
+						<p class="scen-sub">{row.w}-{row.l} · {fmtPF(row.pf)} PF · {#if row.status === 'clinched'}berth locked in every ending · Seed{row.seeds.length > 1 ? 's' : ''} {seedRange(row)}{:else if row.status === 'out-pf'}out in every ending on frozen points{:else}in {row.inCount} of {scen.totalCombos} endings · Seeds {seedRange(row)}{/if}</p>
+						{#if row.status === 'alive'}
+							{#if row.clinchRows}
+								<p class="clinch-label">✅ Clinches a playoff berth with</p>
+								{#each row.clinchRows as crow, ci}
+									<div class="clinch-row">
+										{#each crow.terms as term, ti}
+											{#if ti > 0}<span class="plus">+</span>{/if}
+											{#if term.self}<strong>{term.self === 'win' ? 'Win' : 'Loss'}</strong>{:else}<span><strong>{term.loserName}</strong> loss</span>{/if}
+										{/each}
+										{#if crow.partial}<span> + help (in {crow.partial.inCount} of {crow.partial.n} endings — tap for the rooting guide)</span>{/if}
+									</div>
+									{#if ci < row.clinchRows.length - 1}<div class="or-line">OR</div>{/if}
+								{/each}
+								{#if row.clinchRowsMore}<p class="flat">…and more combinations — tap for the full picture.</p>{/if}
+							{:else}
+								<p class="clinch-label">Scenarios</p>
+								<p>Win → {branchText(row.winIn, row.winN)} · Lose → {branchText(row.lossIn, row.lossN)} — tap for the rooting guide.</p>
+							{/if}
+							{#if row.pfPath}
+								<p class="points-line">⚠ If {row.name} misses, it's by points: record-tied with {row.pfPath.rival} across the line, trailing by {row.pfPath.gap} PF.</p>
+							{/if}
+							{#if row.pfRisk}
+								<p class="points-line">⚠ Points: stay ahead of {row.pfRisk.rival} in total points (lead: {row.pfRisk.gap}).</p>
+							{/if}
+						{:else if row.status === 'out-pf'}
+							<p class="clinch-label">The only path is points</p>
+							<div class="clinch-row">
+								{#each row.pfPath.conditions as c, ci}
+									{#if ci > 0}<span class="plus">+</span>{/if}
+									{#if c.winnerName === row.name}<strong>Win</strong>{:else if c.loserName === row.name}<strong>Loss</strong>{:else}<span><strong>{c.loserName}</strong> loss</span>{/if}
+								{/each}
+								{#if row.pfPath.conditions.length}<span class="plus">+</span>{/if}
+								<span>Outscore <strong>{row.pfPath.rival}</strong> by {row.pfPath.gap}+</span>
+							</div>
 						{/if}
-						{#if row.pfRisk}
-							<p><strong>{row.name}</strong> is in on frozen points, but in a record tie the margin over <strong>{row.pfRisk.rival}</strong> is only {row.pfRisk.gap} PF — not safe until the scoring is done.</p>
-						{/if}
-					{/each}
-				</div>
+					</div>
+				{/if}
+			{/each}
+			{#if scen.rows.some((r) => r.status === 'eliminated')}
+				<p class="flat out-line">Out: {scen.rows.filter((r) => r.status === 'eliminated').map((r) => r.name).join(' · ')}</p>
 			{/if}
-
-			<div class="league-card">
-				<div class="table-wrap">
-					<table class="league-table summary-table">
-						<thead>
-							<tr><th>Team</th><th>Record</th><th>PF</th><th>Status</th><th>Seeds</th><th>In</th><th>Win →</th><th>Lose →</th></tr>
-						</thead>
-						<tbody>
-							{#each scen.rows as row}
-								<tr class:selected={selectedTeam === row.name} on:click={() => selectTeam(row.name)}>
-									<td>{row.name}</td>
-									<td>{row.w}-{row.l}</td>
-									<td>{fmtPF(row.pf)}</td>
-									<td><span class="status-chip {STATUS[row.status].cls}">{STATUS[row.status].label}</span></td>
-									<td>{seedRange(row)}</td>
-									<td>{row.inCount}/{scen.totalCombos}</td>
-									<td>{branchText(row.winIn, row.winN)}</td>
-									<td>{branchText(row.lossIn, row.lossN)}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			</div>
 
 			{#if selectedTeam}
 				{@const sel = scen.rows.find((r) => r.name === selectedTeam)}
@@ -199,7 +209,7 @@
 							{/if}
 						</p>
 						{#if sel.pfPath}
-							<p>Points path: across the cut line from {sel.pfPath.rival} in a record tie, trailing by {sel.pfPath.gap} PF — outscoring {sel.pfPath.rival} by more than that flips the tiebreak.</p>
+							<p>Points path:{#if sel.pfPath.conditions.length} needs {sel.pfPath.conditions.map((c) => `${c.winnerName} over ${c.loserName}`).join(' · ')} — then outscore {sel.pfPath.rival} by more than {sel.pfPath.gap} PF to flip the record tie.{:else} outscore {sel.pfPath.rival} by more than {sel.pfPath.gap} PF in a record tie.{/if}</p>
 						{/if}
 						{#if sel.pfRisk}
 							<p>Points risk: only {sel.pfRisk.gap} PF ahead of {sel.pfRisk.rival} in a record tie — the spot isn't safe until the scoring is done.</p>

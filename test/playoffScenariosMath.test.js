@@ -108,6 +108,48 @@ test('enumerate: rooting guide isolates the one game that matters', () => {
     assert.equal(byName.D.status, 'clinched');
 });
 
+test('enumerate: points-path conditions are the results common to every flagged ending', () => {
+    const { teams, games } = tinyLeague(450);
+    const { rows } = enumerateScenarios(teams, games, { playoffTeams: 2 });
+    const t2 = rows.find((r) => r.name === 'T2');
+    // T2's flagged path lives in exactly one ending (T2 beats T1, T3
+    // beats T4), so both results are requirements.
+    assert.deepEqual(
+        t2.pfPath.conditions.map((c) => `${c.winnerName} over ${c.loserName}`),
+        ['T2 over T1', 'T3 over T4']
+    );
+});
+
+test('enumerate: a points path that exists in several shapes requires no single result', () => {
+    // X (6-7, 1400) chases Y (6-7, 1450) for the last wildcard. X is
+    // first-out record-tied with Y both when both win and when both
+    // lose, so the points path exists in two shapes and no one game is
+    // a requirement.
+    const teams = [
+        { rid: 1, name: 'A1', div: 1, w: 9, l: 4, pf: 1600 },
+        { rid: 2, name: 'X', div: 1, w: 6, l: 7, pf: 1400 },
+        { rid: 3, name: 'A3', div: 1, w: 2, l: 11, pf: 900 },
+        { rid: 4, name: 'B1', div: 2, w: 9, l: 4, pf: 1650 },
+        { rid: 5, name: 'Y', div: 2, w: 6, l: 7, pf: 1450 },
+        { rid: 6, name: 'B3', div: 2, w: 2, l: 11, pf: 850 },
+    ];
+    const games = [
+        { week: 14, a: 2, b: 3 }, // X vs A3
+        { week: 14, a: 5, b: 6 }, // Y vs B3
+        { week: 14, a: 1, b: 4 }, // A1 vs B1 — irrelevant
+    ];
+    const { rows } = enumerateScenarios(teams, games, { playoffTeams: 3 });
+    const x = rows.find((r) => r.name === 'X');
+    // X still gets in outright in the both-win/lose-split endings (2/8),
+    // so it is alive — but in the endings where it misses, it misses by
+    // the points tie with Y, in two different shapes.
+    assert.equal(x.status, 'alive');
+    assert.equal(x.inCount, 2);
+    assert.equal(x.pfPath.rival, 'Y');
+    assert.equal(x.pfPath.gap, 50);
+    assert.deepEqual(x.pfPath.conditions, []);
+});
+
 test('enumerate: fixed picks (explorer) constrain the endings', () => {
     const { teams, games } = bubbleLeague();
     // A loses to D, E beats B: only C vs F remains open.
@@ -122,6 +164,49 @@ test('enumerate: fixed picks (explorer) constrain the endings', () => {
     assert.deepEqual(byName.D.seedCounts, { 1: 1 });
     assert.deepEqual(byName.A.seedCounts, { 2: 1 }); // division winner on PF over B
     assert.deepEqual(byName.E.seedCounts, { 3: 1 }); // wildcard at 10-4
+});
+
+const rowText = (rows, name) => rows.find((r) => r.name === name).clinchRows
+    .map((row) => row.terms.map((t) => (t.self ? (t.self === 'win' ? 'Win' : 'Loss') : `${t.loserName} loss`)).join(' + '));
+
+test('clinch rows: bubble team needs its win, or a loss plus one result', () => {
+    const { teams, games } = bubbleLeague();
+    const { rows } = enumerateScenarios(teams, games, { playoffTeams: 3 });
+    assert.deepEqual(rowText(rows, 'A'), ['Win', 'Loss + B loss']);
+});
+
+// C (7-6) loses its finale and is chased by P and Q, both of whom pass
+// C on PF with a win. How many wildcard slots remain decides whether C
+// needs one of them to lose (OR) or both (AND).
+const chaseLeague = () => ({
+    teams: [
+        { rid: 1, name: 'D1', div: 1, w: 10, l: 3, pf: 1600 },
+        { rid: 2, name: 'C', div: 1, w: 7, l: 6, pf: 1300 },
+        { rid: 3, name: 'P', div: 1, w: 6, l: 7, pf: 1590 },
+        { rid: 4, name: 'U', div: 1, w: 3, l: 10, pf: 900 },
+        { rid: 5, name: 'D2', div: 2, w: 10, l: 3, pf: 1650 },
+        { rid: 6, name: 'R', div: 2, w: 9, l: 4, pf: 1500 },
+        { rid: 7, name: 'Q', div: 2, w: 6, l: 7, pf: 1450 },
+        { rid: 8, name: 'V', div: 2, w: 3, l: 10, pf: 850 },
+    ],
+    games: [
+        { week: 14, a: 2, b: 5 }, // C vs D2
+        { week: 14, a: 3, b: 4 }, // P vs U
+        { week: 14, a: 7, b: 8 }, // Q vs V
+        { week: 14, a: 1, b: 6 }, // D1 vs R — no bearing on C
+    ],
+});
+
+test('clinch rows: two open slots make it either/or', () => {
+    const { teams, games } = chaseLeague();
+    const { rows } = enumerateScenarios(teams, games, { playoffTeams: 5 });
+    assert.deepEqual(rowText(rows, 'C'), ['Win', 'Loss + P loss', 'Loss + Q loss']);
+});
+
+test('clinch rows: one open slot makes it both/and', () => {
+    const { teams, games } = chaseLeague();
+    const { rows } = enumerateScenarios(teams, games, { playoffTeams: 4 });
+    assert.deepEqual(rowText(rows, 'C'), ['Win', 'Loss + P loss + Q loss']);
 });
 
 test('enumerate: too many remaining games is reported, not computed', () => {
