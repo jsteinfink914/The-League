@@ -37,6 +37,11 @@ export const tabs = [
                 dest: '/standings',
             },
             {
+                icon: 'account_tree',
+                label: 'Playoff Scenarios',
+                dest: '/playoff_scenarios',
+            },
+            {
                 icon: 'local_fire_department',
                 label: 'Rivalry',
                 dest: '/rivalry',

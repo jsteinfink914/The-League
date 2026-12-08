@@ -2,6 +2,7 @@ import { writable } from 'svelte/store';
 
 export const awards = writable({});
 export const playoffHistory = writable({});
+export const playoffScenarios = writable({});
 export const tradeAnalysisData = writable(null);
 export const capAnalysisData = writable(null);
 export const leagueData = writable({});

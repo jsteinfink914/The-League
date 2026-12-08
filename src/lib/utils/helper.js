@@ -13,6 +13,7 @@ import { getUpcomingDraft, getPreviousDrafts } from './helperFunctions/leagueDra
 import { getLeagueRecords } from './helperFunctions/leagueRecords'
 import { getAwards } from './helperFunctions/leagueAwards'
 import { getPlayoffHistory } from './helperFunctions/playoffHistory'
+import { getPlayoffScenarios } from './helperFunctions/playoffScenarios'
 import { cleanName, round, generateGraph, getTeamFromTeamManagers, gotoManager, getAuthor, parseDate, getAvatar } from './helperFunctions/universalFunctions';
 import { predictScores } from './helperFunctions/predictOptimalScore';
 import { getBrackets } from './helperFunctions/leagueBrackets';
@@ -45,6 +46,7 @@ export {
     dynasty,
     getAwards,
     getPlayoffHistory,
+    getPlayoffScenarios,
     stringDate,
     getBrackets,
     generateGraph,
