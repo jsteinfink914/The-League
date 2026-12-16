@@ -6,6 +6,7 @@ import { waitForAll } from './multiPromise';
 import { get } from 'svelte/store';
 import { records } from '$lib/stores';
 import { getManagers, round, sortHighAndLow } from './universalFunctions';
+import { highestInLossAndLowestInWin } from './matchupRecordsMath';
 import { Records } from '$lib/utils/dataClasses';
 import { getBrackets } from './leagueBrackets';
 import { fetchJsonCached, allSettledWithConcurrency } from './request';
@@ -229,6 +230,9 @@ const processRegularSeason = async ({rosters, leagueData, curSeason, week, regul
 	// sort matchup differentials
 	const [biggestBlowouts, closestMatchups] = sortHighAndLow(matchupDifferentials, 'differential')
 
+	// highest losing scores and lowest winning scores of the season
+	const [highestInLoss, lowestInWin] = highestInLossAndLowestInWin(matchupDifferentials)
+
 	// sort season point records
 	const [seasonPointsHighs, seasonPointsLows] = sortHighAndLow(seasonPointsRecord, 'fpts')
 
@@ -241,6 +245,8 @@ const processRegularSeason = async ({rosters, leagueData, curSeason, week, regul
 			year,
 			biggestBlowouts,
 			closestMatchups,
+			highestInLoss,
+			lowestInWin,
 			seasonPointsLows,
 			seasonPointsHighs,
 		});
@@ -467,6 +473,9 @@ const processPlayoffs = async ({curSeason, playoffRecords, year, week, rosters})
 	// sort matchup differentials
 	const [biggestBlowouts, closestMatchups] = sortHighAndLow(matchupDifferentials, 'differential')
 
+	// highest losing scores and lowest winning scores of the playoffs
+	const [highestInLoss, lowestInWin] = highestInLossAndLowestInWin(matchupDifferentials)
+
 	// sort season point records
 	const [seasonPointsHighs, seasonPointsLows] = sortHighAndLow(seasonPointsRecord, 'fpts')
 
@@ -479,6 +488,8 @@ const processPlayoffs = async ({curSeason, playoffRecords, year, week, rosters})
 			year,
 			biggestBlowouts,
 			closestMatchups,
+			highestInLoss,
+			lowestInWin,
 			seasonPointsLows,
 			seasonPointsHighs,
 		});

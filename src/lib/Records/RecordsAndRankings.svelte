@@ -6,7 +6,7 @@
 	import RecordTeam from './RecordTeam.svelte';
 	import BarChart from '$lib/BarChart.svelte';
 
-    export let key, tradesData, waiversData, weekRecords, weekLows, seasonLongRecords, seasonLongLows, showTies, winPercentages, fptsHistories, lineupIQs, prefix, blowouts, closestMatchups, allTime=false, leagueTeamManagers;
+    export let key, tradesData, waiversData, weekRecords, weekLows, seasonLongRecords, seasonLongLows, showTies, winPercentages, fptsHistories, lineupIQs, prefix, blowouts, closestMatchups, highestInLoss, lowestInWin, allTime=false, leagueTeamManagers;
 
     let graphs = [];
     let curTable = 0;
@@ -650,6 +650,82 @@
                         </Cell>
                         <Cell>{allTime ? closestMatchup.year + " " : "" }{key == "regularSeasonData" ? "Week " : ""}{closestMatchup.week}</Cell>
                         <Cell>{round(closestMatchup.differential)}</Cell>
+                    </Row>
+                {/each}
+            </Body>
+        </DataTable>
+    {/if}
+
+    {#if highestInLoss && highestInLoss.length}
+        <DataTable class="recordTable">
+            <Head>
+                <Row>
+                    <Cell class="header headerPrimary" colspan=4>{prefix} Highest {key == "playoffData" ? "Playoff " : ""}Points in a Loss</Cell>
+                </Row>
+                <Row>
+                    <Cell class="header rank"></Cell>
+                    <Cell class="header">Matchup</Cell>
+                    <Cell class="header">Week</Cell>
+                    <Cell class="header">Losing Points</Cell>
+                </Row>
+            </Head>
+            <Body>
+                {#each highestInLoss as record, ix}
+                    <Row>
+                        <Cell class="rank">{ix + 1}</Cell>
+                        <Cell class="cellName differentialName">
+                            <div class="vsRecord">
+                                <div on:click={() => gotoManager({year: record.year || prefix, leagueTeamManagers, rosterID: record.home.rosterID})}>
+                                    <RecordTeam {leagueTeamManagers} rosterID={record.home.rosterID} year={allTime ? record.year : prefix} compressed={true} points={round(record.home.fpts)} />
+                                </div>
+                                <p class="vs">
+                                    vs
+                                </p>
+                                <div on:click={() => gotoManager({year: record.year || prefix, leagueTeamManagers, rosterID: record.away.rosterID})}>
+                                    <RecordTeam {leagueTeamManagers} rosterID={record.away.rosterID} year={allTime ? record.year : prefix} compressed={true} points={round(record.away.fpts)} />
+                                </div>
+                            </div>
+                        </Cell>
+                        <Cell>{allTime ? record.year + " " : "" }{key == "regularSeasonData" ? "Week " : ""}{record.week}</Cell>
+                        <Cell>{round(record.loserFpts)}</Cell>
+                    </Row>
+                {/each}
+            </Body>
+        </DataTable>
+    {/if}
+
+    {#if lowestInWin && lowestInWin.length}
+        <DataTable class="recordTable">
+            <Head>
+                <Row>
+                    <Cell class="header headerPrimary" colspan=4>{prefix} Lowest {key == "playoffData" ? "Playoff " : ""}Points in a Win</Cell>
+                </Row>
+                <Row>
+                    <Cell class="header rank"></Cell>
+                    <Cell class="header">Matchup</Cell>
+                    <Cell class="header">Week</Cell>
+                    <Cell class="header">Winning Points</Cell>
+                </Row>
+            </Head>
+            <Body>
+                {#each lowestInWin as record, ix}
+                    <Row>
+                        <Cell class="rank">{ix + 1}</Cell>
+                        <Cell class="cellName differentialName">
+                            <div class="vsRecord">
+                                <div on:click={() => gotoManager({year: record.year || prefix, leagueTeamManagers, rosterID: record.home.rosterID})}>
+                                    <RecordTeam {leagueTeamManagers} rosterID={record.home.rosterID} year={allTime ? record.year : prefix} compressed={true} points={round(record.home.fpts)} />
+                                </div>
+                                <p class="vs">
+                                    vs
+                                </p>
+                                <div on:click={() => gotoManager({year: record.year || prefix, leagueTeamManagers, rosterID: record.away.rosterID})}>
+                                    <RecordTeam {leagueTeamManagers} rosterID={record.away.rosterID} year={allTime ? record.year : prefix} compressed={true} points={round(record.away.fpts)} />
+                                </div>
+                            </div>
+                        </Cell>
+                        <Cell>{allTime ? record.year + " " : "" }{key == "regularSeasonData" ? "Week " : ""}{record.week}</Cell>
+                        <Cell>{round(record.winnerFpts)}</Cell>
                     </Row>
                 {/each}
             </Body>

@@ -23,6 +23,8 @@
                 waiversData: [],
                 blowouts: [],
                 closestMatchups: [],
+                highestInLoss: [],
+                lowestInWin: [],
                 showTies: false,
                 year: loopYear
             }
@@ -34,6 +36,8 @@
             yearsObj[seasonWeekRecord.year].weekLows = seasonWeekRecord.seasonPointsLows;
             yearsObj[seasonWeekRecord.year].blowouts = seasonWeekRecord.biggestBlowouts;
             yearsObj[seasonWeekRecord.year].closestMatchups = seasonWeekRecord.closestMatchups;
+            yearsObj[seasonWeekRecord.year].highestInLoss = seasonWeekRecord.highestInLoss;
+            yearsObj[seasonWeekRecord.year].lowestInWin = seasonWeekRecord.lowestInWin;
         }
         
         for(const season in transactionTotals.seasons) {
@@ -178,6 +182,8 @@
     lineupIQs={years[display].lineupIQs}
     blowouts={years[display].blowouts}
     closestMatchups={years[display].closestMatchups}
+    highestInLoss={years[display].highestInLoss}
+    lowestInWin={years[display].lowestInWin}
     prefix={years[display].year}
     {leagueTeamManagers}
     {key}

@@ -1,4 +1,5 @@
 import { sortHighAndLow } from '../helperFunctions/universalFunctions';
+import { highestInLossAndLowestInWin } from '../helperFunctions/matchupRecordsMath';
 
 /** this holds all the data and the functions necessary to compute a league's records (both per season, as well as for all-time) */
 export class Records {
@@ -17,6 +18,8 @@ export class Records {
 
 		this.allTimeBiggestBlowouts = [];
 		this.allTimeClosestMatchups = [];
+		this.allTimeHighestInLoss = [];
+		this.allTimeLowestInWin = [];
 		this.leastSeasonLongPoints = [];
 		this.mostSeasonLongPoints = [];
 		this.leagueWeekLows = [];
@@ -180,6 +183,11 @@ Records.prototype.addSeasonWeekRecord = function(entry) {
     this.allTimeBiggestBlowouts = allTimeBiggestBlowouts;
     this.allTimeClosestMatchups = allTimeClosestMatchups;
 
+    // highest losing scores and lowest winning scores of all-time
+    const [allTimeHighestInLoss, allTimeLowestInWin] = highestInLossAndLowestInWin(this.allTimeMatchupDifferentials)
+    this.allTimeHighestInLoss = allTimeHighestInLoss;
+    this.allTimeLowestInWin = allTimeLowestInWin;
+
     // sort leagueWeekRecords and return the highest weekly scores and lowest weekly scores
     const [leagueWeekHighs, leagueWeekLows] = sortHighAndLow(this.leagueWeekRecords, 'fpts')
     this.leagueWeekHighs = leagueWeekHighs;
@@ -203,6 +211,8 @@ Records.prototype.returnRecords = function() {
     return {
         allTimeBiggestBlowouts: this.allTimeBiggestBlowouts,
         allTimeClosestMatchups: this.allTimeClosestMatchups,
+        allTimeHighestInLoss: this.allTimeHighestInLoss,
+        allTimeLowestInWin: this.allTimeLowestInWin,
         leastSeasonLongPoints: this.leastSeasonLongPoints,
         mostSeasonLongPoints: this.mostSeasonLongPoints,
         leagueWeekLows: this.leagueWeekLows,
